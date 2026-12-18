@@ -25,6 +25,7 @@
   "devDependencies": {
     "@types/chrome": "^0.1.42",
     "esbuild": "^0.28.0",
+    "google-auth-library": "^10.9.1",
     "linkedom": "^0.18.12",
     "playwright": "^1.60.0",
     "typescript": "^6.0.3"
