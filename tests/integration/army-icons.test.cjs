@@ -248,6 +248,61 @@ async function triggerTimelineHoverGuard() {
     );
   });
 
+  await test('army tooltip unit icons are displayable as soon as the tooltip re-renders', async () => {
+    // Regression: the tooltip is rebuilt whenever the hovered time index changes.
+    // Its unit icons must be paintable in that same frame, otherwise they blink
+    // blank while the cursor moves across the chart.
+    await page.mouse.move(0, 0);
+    await page.waitForTimeout(200);
+    assert(await selectArmyComposition(), 'could not select army-composition option');
+    await page.waitForTimeout(3000);
+
+    await page.evaluate(() => {
+      window.__aoe4TooltipIconSamples = [];
+      // Sample in a follow-up microtask so the image loader's own microtask has
+      // run; this is still before the frame paints.
+      const sample = () => {
+        for (const tooltip of document.querySelectorAll('.aoe4-summary-html-tooltip')) {
+          if (tooltip.style.display === 'none') continue;
+          const icons = [...tooltip.querySelectorAll('.aoe4-army-unit-icon')];
+          if (!icons.length) continue;
+          window.__aoe4TooltipIconSamples.push({
+            icons: icons.length,
+            blank: icons.filter(icon => !(icon instanceof HTMLImageElement && icon.complete && icon.naturalWidth > 0)).length,
+          });
+        }
+      };
+      window.__aoe4TooltipIconObserver = new MutationObserver(() => queueMicrotask(sample));
+      window.__aoe4TooltipIconObserver.observe(document.body, { childList: true, subtree: true });
+    });
+
+    const canvas = await page.$('canvas[data-aoe4-summary-canvas]');
+    assert(canvas, 'aoe4 summary canvas not found');
+    await canvas.scrollIntoViewIfNeeded();
+    const box = await canvas.boundingBox();
+    assert(box, 'summary canvas has no bounding box');
+    for (const yFrac of [0.35, 0.65]) {
+      const y = box.y + box.height * yFrac;
+      await page.mouse.move(box.x + box.width * 0.2, y);
+      await page.mouse.move(box.x + box.width * 0.9, y, { steps: 40 });
+    }
+    await page.waitForTimeout(200);
+    await page.mouse.move(0, 0);
+
+    const samples = await page.evaluate(() => {
+      window.__aoe4TooltipIconObserver.disconnect();
+      return window.__aoe4TooltipIconSamples;
+    });
+    const blankRenders = samples.filter(sample => sample.blank > 0);
+    console.log(`    tooltip renders with icons: ${samples.length}, renders with blank icons: ${blankRenders.length}`);
+    assert(samples.length >= 5, `expected the hover sweep to render tooltip icons, got ${samples.length} renders`);
+    assert(
+      blankRenders.length === 0,
+      `${blankRenders.length}/${samples.length} tooltip renders had icons that were not yet displayable: ` +
+      JSON.stringify(blankRenders.slice(0, 5))
+    );
+  });
+
   await teardown();
   console.log(`\n=== Results: ${passed} passed, ${failed} failed ===`);
   process.exit(failed > 0 ? 1 : 0);

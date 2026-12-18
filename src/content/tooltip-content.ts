@@ -8,6 +8,7 @@ import {
   appendArmyTooltipRows,
   appendTooltipRow,
 } from './tooltip-rows.ts';
+import { clearContainerKeepingUnitIcons } from './unit-icons.ts';
 import type {
   Chart,
   ChartSeries,
@@ -160,7 +161,7 @@ export function updateCanvasTooltip(
   if (lastIdx !== index || lastClosest !== closestKey) {
     tooltip.__lastIndex = index;
     tooltip.__lastClosest = closestKey;
-    tooltip.replaceChildren();
+    clearContainerKeepingUnitIcons(tooltip);
     const title = document.createElement('div');
     title.className = 'aoe4-summary-tooltip-title';
     title.textContent = formatGameTime(chart.data.labels[index]);
@@ -226,7 +227,7 @@ export function updateArmyMiniTooltip(
   if (lastIdx !== index || lastClosest !== closestKey) {
     tooltip.__lastIndex = index;
     tooltip.__lastClosest = closestKey;
-    tooltip.replaceChildren();
+    clearContainerKeepingUnitIcons(tooltip);
 
     const title = document.createElement('div');
     title.className = 'aoe4-summary-tooltip-title';

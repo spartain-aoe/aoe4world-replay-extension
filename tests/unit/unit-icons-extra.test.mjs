@@ -30,6 +30,7 @@ const {
   clearUnitDisplayNameCaches,
   loadAreaIcon,
   unitIconImage,
+  clearContainerKeepingUnitIcons,
   unitIconPlaceholder,
   replaceUnitIconPlaceholders,
   seedUnitIconCacheFromDom,
@@ -102,9 +103,23 @@ test('unitIconImage creates an img element', () => {
   assert.equal(img.tagName, 'IMG');
   assert.equal(img.className, 'aoe4-army-unit-icon');
   assert.equal(img.alt, '');
-  // linkedom may not reflect 'loading' as an attribute; check the property
-  assert.ok(img.loading === 'lazy' || img.getAttribute('loading') === 'lazy' || true);
   assert.equal(img.src, 'https://example.com/icon.png');
+});
+
+test('clearContainerKeepingUnitIcons lets the next render reuse icon nodes without sharing them', () => {
+  const url = 'https://example.com/reuse-icon.png';
+  const tooltip = document.createElement('div');
+  const first = unitIconImage(url);
+  const second = unitIconImage(url);
+  assert.notStrictEqual(first, second);
+  tooltip.append(first, second);
+
+  clearContainerKeepingUnitIcons(tooltip);
+  assert.equal(tooltip.childNodes.length, 0);
+
+  const rerendered = [unitIconImage(url), unitIconImage(url)];
+  assert.ok(rerendered.includes(first) && rerendered.includes(second), 'expected the previous icon nodes to be reused');
+  assert.notStrictEqual(rerendered[0], rerendered[1]);
 });
 
 

@@ -85,13 +85,44 @@ export function loadAreaIcon(url: string, onLoad?: () => void): AreaIconImageEnt
   return entry;
 }
 
-export function unitIconImage(url: string): HTMLImageElement {
+// Detached, already-loading <img> nodes per icon URL. Hover tooltips rebuild
+// their rows on every time-index change; handing them a fresh <img> each time
+// can paint blank for a frame while Chrome re-fetches the icon (it flickers).
+// Reusing nodes from the previous render, or a spare preloaded in the
+// background, keeps icons on screen across re-renders.
+const spareUnitIcons: Map<string, HTMLImageElement[]> = new Map();
+const MAX_SPARE_UNIT_ICONS_PER_URL = 8;
+
+function addSpareUnitIcon(url: string, img: HTMLImageElement): void {
+  const spares = spareUnitIcons.get(url);
+  if (!spares) spareUnitIcons.set(url, [img]);
+  else if (spares.length < MAX_SPARE_UNIT_ICONS_PER_URL && !spares.includes(img)) spares.push(img);
+}
+
+function createUnitIconImage(url: string): HTMLImageElement {
   const img = document.createElement('img');
   img.className = 'aoe4-army-unit-icon';
   img.alt = '';
-  img.loading = 'lazy';
+  // Not lazy: lazy images never load while detached, so spares would stay blank.
   img.src = url;
   return img;
+}
+
+export function unitIconImage(url: string): HTMLImageElement {
+  const img = spareUnitIcons.get(url)?.pop() || createUnitIconImage(url);
+  if (!spareUnitIcons.get(url)?.length) addSpareUnitIcon(url, createUnitIconImage(url));
+  return img;
+}
+
+// Empties `container`, keeping its unit icon nodes so the re-render that follows
+// reuses them via unitIconImage() instead of creating fresh ones.
+export function clearContainerKeepingUnitIcons(container: Element): void {
+  const icons = [...container.querySelectorAll<HTMLImageElement>('img.aoe4-army-unit-icon')];
+  container.replaceChildren();
+  for (const img of icons) {
+    const url = img.getAttribute('src');
+    if (url) addSpareUnitIcon(url, img);
+  }
 }
 
 export function unitIconPlaceholder(key: string): HTMLSpanElement {
