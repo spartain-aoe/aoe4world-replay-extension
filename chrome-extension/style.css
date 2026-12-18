@@ -19,6 +19,16 @@
   height: 12px;
   fill: currentColor;
 }
+.aoe4-replay-icon {
+  display: inline-block;
+  vertical-align: -0.125em;
+  flex-shrink: 0;
+  margin-left: 0.25rem;
+}
+.aoe4-replay-icon-play,
+.aoe4-replay-icon-check {
+  color: #22c55e;
+}
 
 .aoe4-inline-legend-summary {
   margin-left: 0.4rem;

@@ -16,6 +16,23 @@ type LoadingDiv = HTMLDivElement & {
 let allowSummaryHiddenReplays = false;
 let scrollScanTimer: ReturnType<typeof setTimeout> | null = null;
 
+// aoe4world no longer loads Font Awesome, so the replay controls ship their own icons.
+const ICON_PATHS = {
+  play: 'M8 5.14v13.72a1 1 0 0 0 1.52.85l11.03-6.86a1 1 0 0 0 0-1.7L9.52 4.29A1 1 0 0 0 8 5.14Z',
+  download: 'M11 3h2v9.17l3.59-3.58L18 10l-6 6-6-6 1.41-1.41L11 12.17V3ZM5 19h14v2H5v-2Z',
+  redo: 'M17.65 6.35A7.96 7.96 0 0 0 12 4a8 8 0 1 0 7.73 10h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35Z',
+  check: 'M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41L9 16.17Z',
+} as const;
+
+function iconSvg(name: keyof typeof ICON_PATHS): string {
+  return `<svg class="aoe4-replay-icon aoe4-replay-icon-${name}" viewBox="0 0 24 24" width="1em" height="1em" fill="currentColor" aria-hidden="true"><path d="${ICON_PATHS[name]}"/></svg>`;
+}
+
+const WATCH_REPLAY_HTML = `Watch Replay ${iconSvg('play')}`;
+const INSTALL_LAUNCHER_HTML = `Install launcher first ${iconSvg('download')}`;
+const RETRY_HTML = `Retry ${iconSvg('redo')}`;
+const LAUNCHED_HTML = `Launched! ${iconSvg('check')}`;
+
 chrome.storage.local.get(SUMMARY_REPLAY_OVERRIDE_KEY, (result: Record<string, unknown>) => {
   allowSummaryHiddenReplays = result[SUMMARY_REPLAY_OVERRIDE_KEY] === true;
   if (allowSummaryHiddenReplays) scanGameRows(true);
@@ -53,10 +70,10 @@ function createReplayDiv(gameId: string, prevPatch = false): HTMLDivElement {
 
   if (prevPatch) {
     link.title = 'Download and launch this replay in AoE4';
-    link.innerHTML = 'Watch Replay <i class="fas fa-play text-xs ml-1 text-green-500" aria-hidden="true"></i> <span class="aoe4-patch-warn" title="This replay is from a previous patch. To watch it, switch to the older branch in Steam: right-click AoE4 → Properties → Betas → select the previous version." style="cursor:help;color:#ffd43b;margin-left:4px;">&#9888;</span>';
+    link.innerHTML = WATCH_REPLAY_HTML + ' <span class="aoe4-patch-warn" title="This replay is from a previous patch. To watch it, switch to the older branch in Steam: right-click AoE4 → Properties → Betas → select the previous version." style="cursor:help;color:#ffd43b;margin-left:4px;">&#9888;</span>';
   } else {
     link.title = 'Download and launch this replay in AoE4';
-    link.innerHTML = 'Watch Replay <i class="fas fa-play text-xs ml-1 text-green-500" aria-hidden="true"></i>';
+    link.innerHTML = WATCH_REPLAY_HTML;
   }
 
   link.addEventListener('click', handleWatchClick(gameId, link));
@@ -73,14 +90,14 @@ function handleWatchClick(gameId: string, link: HTMLElement): (e: MouseEvent) =>
 
     chrome.runtime.sendMessage({ type: 'launchReplay', matchId: gameId }, (resp: LaunchReplayResponse | undefined) => {
       if (resp?.needsInstall) {
-        link.innerHTML = 'Install launcher first <i class="fas fa-download text-xs ml-1" aria-hidden="true"></i>';
+        link.innerHTML = INSTALL_LAUNCHER_HTML;
         link.className = 'text-red-400 hover:underline';
         link.style.pointerEvents = '';
         link.onclick = (ev: MouseEvent) => {
           ev.preventDefault();
           ev.stopPropagation();
           window.open('https://github.com/spartain-aoe/aoe4world-replay-extension/releases/latest', '_blank');
-          link.innerHTML = 'Retry <i class="fas fa-redo text-xs ml-1" aria-hidden="true"></i>';
+          link.innerHTML = RETRY_HTML;
           link.className = 'text-yellow-400 hover:underline';
           link.onclick = (ev2: MouseEvent) => {
             ev2.preventDefault();
@@ -89,14 +106,14 @@ function handleWatchClick(gameId: string, link: HTMLElement): (e: MouseEvent) =>
             link.style.pointerEvents = 'none';
             chrome.runtime.sendMessage({ type: 'launchReplay', matchId: gameId }, (resp2: LaunchReplayResponse | undefined) => {
               if (resp2?.success) {
-                link.innerHTML = 'Launched! <i class="fas fa-check text-xs ml-1 text-green-500"></i>';
+                link.innerHTML = LAUNCHED_HTML;
                 link.className = 'hover:underline hover:text-white';
                 setTimeout(() => {
-                  link.innerHTML = 'Watch Replay <i class="fas fa-play text-xs ml-1 text-green-500" aria-hidden="true"></i>';
+                  link.innerHTML = WATCH_REPLAY_HTML;
                   link.style.pointerEvents = '';
                 }, 5000);
               } else {
-                link.innerHTML = 'Install launcher first <i class="fas fa-download text-xs ml-1" aria-hidden="true"></i>';
+                link.innerHTML = INSTALL_LAUNCHER_HTML;
                 link.className = 'text-red-400 hover:underline';
                 link.style.pointerEvents = '';
               }
@@ -104,10 +121,10 @@ function handleWatchClick(gameId: string, link: HTMLElement): (e: MouseEvent) =>
           };
         };
       } else if (resp?.success) {
-        link.innerHTML = 'Launched! <i class="fas fa-check text-xs ml-1 text-green-500"></i>';
+        link.innerHTML = LAUNCHED_HTML;
         link.className = 'hover:underline hover:text-white';
         setTimeout(() => {
-          link.innerHTML = 'Watch Replay <i class="fas fa-play text-xs ml-1 text-green-500" aria-hidden="true"></i>';
+          link.innerHTML = WATCH_REPLAY_HTML;
           link.style.pointerEvents = '';
         }, 5000);
       } else {
@@ -115,7 +132,7 @@ function handleWatchClick(gameId: string, link: HTMLElement): (e: MouseEvent) =>
         const friendly = errMsg.includes('No replay') ? 'Replay no longer available' : 'Error: ' + errMsg;
         link.textContent = friendly;
         setTimeout(() => {
-          link.innerHTML = 'Watch Replay <i class="fas fa-play text-xs ml-1 text-green-500" aria-hidden="true"></i>';
+          link.innerHTML = WATCH_REPLAY_HTML;
           link.className = 'hover:underline hover:text-white';
           link.style.pointerEvents = '';
         }, 5000);
