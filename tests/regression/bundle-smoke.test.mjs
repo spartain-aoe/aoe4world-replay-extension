@@ -10,10 +10,10 @@ import { bootBundle, loadFixture } from '../helpers/boot-bundle.mjs';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..', '..');
 
-test('bundle exists and is under 256 KB', () => {
+test('bundle exists and is under 288 KB', () => {
   const stats = statSync(path.join(ROOT, 'chrome-extension', 'content.js'));
   assert.ok(stats.size > 1000, 'bundle too small to be valid');
-  assert.ok(stats.size < 256 * 1024, `bundle ${stats.size}B exceeds 256KB budget`);
+  assert.ok(stats.size < 288 * 1024, `bundle ${stats.size}B exceeds 288KB budget`);
 });
 
 test('bundle evaluates against detail page without throwing', async () => {

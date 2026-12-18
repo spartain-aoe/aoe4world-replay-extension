@@ -60,12 +60,13 @@ function installIntersectionObserverMock() {
   };
 }
 
-function installChromeMock(initial = {}) {
+function installChromeMock(initial = {}, launchResponses = []) {
   const messages = [];
   const mock = makeChromeMock({
     initial,
     sendMessageImpl: (msg) => {
       messages.push(msg);
+      if (msg.type === 'launchReplay') return Promise.resolve(launchResponses.shift() || {});
       if (msg.type === 'isFavorite') return { isFavorite: false };
       if (msg.type === 'getCurrentPatch') return { patch: '4.0.0/8719', previousPatch: '4.0.0/8338' };
       if (msg.type === 'checkReplays') {
@@ -123,6 +124,52 @@ describe('replay button summary gating', () => {
     const button = await waitFor(() => document.querySelector('.aoe4-replay-btn'));
     assert.ok(button, 'expected replay button');
     assert.match(button.textContent || '', /Watch Replay/);
+  });
+
+  // aoe4world dropped its Font Awesome kit, so `<i class="fas fa-play">` renders blank.
+  it('renders the Watch Replay play icon as inline SVG without Font Awesome', async () => {
+    const { document } = setupDom(visibleSummaryRow('2008'));
+    const trigger = installIntersectionObserverMock();
+    installChromeMock();
+    const mod = await loadReplayButtonModule();
+    await delay(0);
+
+    mod.scanGameRows();
+    trigger();
+
+    const button = await waitFor(() => document.querySelector('.aoe4-replay-btn'));
+    assert.ok(button, 'expected replay button');
+    assert.ok(button.querySelector('svg path[d]'), 'expected inline SVG play icon');
+    assert.equal(button.querySelector('[class*="fa-"]'), null, 'must not depend on Font Awesome classes');
+  });
+
+  it('uses inline SVG icons for install, retry, and launched states', async () => {
+    const { document, window } = setupDom(visibleSummaryRow('2009'));
+    window.open = () => null;
+    const trigger = installIntersectionObserverMock();
+    installChromeMock({}, [{ needsInstall: true }, { success: true }]);
+    const mod = await loadReplayButtonModule();
+    await delay(0);
+
+    mod.scanGameRows();
+    trigger();
+    const link = await waitFor(() => document.querySelector('.aoe4-replay-btn [role="button"]'));
+    assert.ok(link, 'expected replay link');
+    const fakeEvent = { preventDefault() {}, stopPropagation() {} };
+    const assertSvgIcon = (label) => {
+      assert.match(link.textContent || '', label);
+      assert.ok(link.querySelector('svg path[d]'), `expected inline SVG icon for ${label}`);
+      assert.equal(link.querySelector('[class*="fa-"]'), null, `no Font Awesome classes for ${label}`);
+    };
+
+    link.dispatchEvent(new window.Event('click'));
+    await delay(0);
+    assertSvgIcon(/Install launcher first/);
+    link.onclick(fakeEvent);
+    assertSvgIcon(/Retry/);
+    link.onclick(fakeEvent);
+    await delay(0);
+    assertSvgIcon(/Launched!/);
   });
 
   it('keeps Watch Replay on later scans after appending its own text', async () => {
